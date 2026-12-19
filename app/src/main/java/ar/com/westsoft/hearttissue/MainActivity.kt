@@ -5,10 +5,17 @@ import android.os.Bundle
 import android.util.Log
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import ar.com.westsoft.hearttissue.dominio.Tissue
 import ar.com.westsoft.hearttissue.viewmodel.TissueViewModel
 import ar.com.westsoft.joyschool.electrictissuesimulator.databinding.ActivityMainBinding
-import kotlinx.coroutines.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
     companion object {
@@ -55,14 +62,14 @@ class MainActivity : AppCompatActivity() {
             binding.tissueView.postInvalidate()
         }
 
-        val mainContext = newSingleThreadContext("CounterContext")
-
-        CoroutineScope(Dispatchers.Main).launch {
-            launch(mainContext) {
-                Log.d("Coroutine","Launch Eternal loop.")
-                while (true) {
-                    delay(30)
-                    tissueVM.calcAll()
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                withContext(Dispatchers.Default) {
+                    Log.d("Coroutine", "Launch simulation loop.")
+                    while (isActive) {
+                        delay(30)
+                        tissueVM.calcAll()
+                    }
                 }
             }
         }

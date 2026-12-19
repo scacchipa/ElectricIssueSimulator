@@ -3,6 +3,7 @@
 //
 
 #include "tissue.h"
+#include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
@@ -62,7 +63,11 @@ void DeadCell_create(Cell* cell, Tissue* tissue, int xPos, int yPos)
 }
 void Cell_membranePotential(Cell* pTargetCells, Cell* pSourceCells)
 {
-    pTargetCells->vm = (pTargetCells->pChannel->alphaVector)[pTargetCells->step];
+    size_t maxIdx = pTargetCells->pChannel->alphaVectorSize - 1;
+    size_t idx = (pTargetCells->step < 0)
+            ? 0
+            : ((size_t)pTargetCells->step > maxIdx ? maxIdx : (size_t)pTargetCells->step);
+    pTargetCells->vm = (pTargetCells->pChannel->alphaVector)[idx];
 }
 void Cell_channelUpdate(Cell* pTargetCells, Cell* pSourceCells)
 {
@@ -101,13 +106,14 @@ void buildAlphaVector(const Pair* inPairVector, double** outAlphaVector, size_t*
 
     double lastVm = inPairVector[0].second;
     size_t lastTime = 0;
-    int alphaVectorSize = 100;
+    size_t alphaVectorSize = 100;
     double * alphaVector = (double *)malloc(alphaVectorSize * sizeof(double));
     alphaVector[lastTime++] = lastVm;
     for(const Pair* pInPair = inPairVector; pInPair->first != 0 || pInPair->second != 0.0; ++pInPair) {
+        if (pInPair->first <= 0) continue;
         double deltaVolt = (pInPair->second - lastVm) / pInPair->first;
         for (int time = 0; time < pInPair->first; ++time) {
-            if (alphaVectorSize < lastTime) {
+            if (lastTime >= alphaVectorSize) {
                 alphaVectorSize += 100;
                 alphaVector = (double *)realloc(alphaVector, alphaVectorSize * sizeof(double));
             }
@@ -225,10 +231,14 @@ Tissue *Tissue_create(int xSize, int ySize) {
     return tissue;
 }
 Tissue* Tissue_clone(Tissue* pTissue) {
-    Tissue* pClonedTissue = malloc(sizeof(Tissue));
+    Tissue* pClonedTissue = (Tissue*) malloc(sizeof(Tissue));
     memcpy(pClonedTissue, pTissue, sizeof(Tissue));
 
     pClonedTissue->pCells = Tissue_cloneCells(pTissue);
+    int cellCount = pClonedTissue->xSize * pClonedTissue->ySize;
+    for (int i = 0; i < cellCount; ++i) {
+        pClonedTissue->pCells[i].pTissue = pClonedTissue;
+    }
 
     return pClonedTissue;
 }
@@ -318,12 +328,16 @@ void Bitmap_drawBox(void* pixels, AndroidBitmapInfo* androidBitmapInfo,
 void Bitmap_drawPaintedBox(void* pixels, AndroidBitmapInfo* androidBitmapInfo,
                            uint32_t x1, uint32_t y1, uint32_t x2, uint32_t y2,
                            uint32_t innterColor) {
-    uint32_t * pRow = pixels + androidBitmapInfo->stride * y1 + sizeof(uint32_t) * x1;
-    for(uint32_t y = y1; y <= y2; ++y)
+    if (x1 >= androidBitmapInfo->width || y1 >= androidBitmapInfo->height) return;
+    if (x2 >= androidBitmapInfo->width) x2 = androidBitmapInfo->width - 1;
+    if (y2 >= androidBitmapInfo->height) y2 = androidBitmapInfo->height - 1;
+
+    uint8_t * pRowBytes = (uint8_t *)pixels + androidBitmapInfo->stride * y1 + sizeof(uint32_t) * x1;
+    for (uint32_t y = y1; y <= y2; ++y)
     {
-        uint32_t* pPoint = pRow;
-        for(uint32_t x = x1; x <= x2; ++x)
+        uint32_t* pPoint = (uint32_t *)pRowBytes;
+        for (uint32_t x = x1; x <= x2; ++x)
             *(pPoint++) = innterColor;
-        pRow += androidBitmapInfo->width;
-    };
+        pRowBytes += androidBitmapInfo->stride;
+    }
 }

@@ -33,10 +33,11 @@ class TissueView: View {
 
     override fun onTouchEvent(event: MotionEvent?): Boolean {
         super.onTouchEvent(event)
-        when (event!!.action) {
+        val motionEvent = event ?: return false
+        when (motionEvent.action) {
             MotionEvent.ACTION_DOWN,
             MotionEvent.ACTION_MOVE -> {
-                val point = getPosCell(event.x.toInt(), event.y.toInt())
+                val point = getPosCell(motionEvent.x.toInt(), motionEvent.y.toInt())
                 onTouchTissue?.invoke(point.x, point.y)
                 return true
             }
@@ -51,7 +52,8 @@ class TissueView: View {
         System.gc()
         return true
     }
-    override fun onDraw(canvas: Canvas?) {
+
+    override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         viewModel?.let { vm ->
             val cellSize = getCellSize()
@@ -62,7 +64,7 @@ class TissueView: View {
             )
             val colors = vm.getColors()
             printBitmap(bmp!!, colors)
-            canvas?.drawBitmap(bmp!!, 0f, 0f, paint)
+            canvas.drawBitmap(bmp!!, 0f, 0f, paint)
         }
     }
 }

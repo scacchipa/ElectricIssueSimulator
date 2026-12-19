@@ -26,7 +26,7 @@ class CoordenateGraph: View {
         paint.strokeWidth = 2f
     }
 
-    override fun onDraw(canvas: Canvas?) {
+    override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
 
         viewModel?.coordGraphModel?.value?.let { coordModel ->
@@ -34,7 +34,7 @@ class CoordenateGraph: View {
             if (coordModel.bound.width() != 0f && coordModel.bound.height() != 0f) {
                 val xScale = width.toFloat() / coordModel.bound.width() / 2
                 val yScale = height.toFloat() / coordModel.bound.height()
-                canvas!!.translate(
+                canvas.translate(
                     -coordModel.bound.left * xScale,
                     -coordModel.bound.bottom * yScale + height.toFloat()
                 )
