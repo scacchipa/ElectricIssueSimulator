@@ -1,3 +1,14 @@
 <resources>
     <string name="app_name">ElectricIssueSimulator</string>
+    <string name="cell_type_auto">Auto</string>
+    <string name="cell_type_myo">Myo</string>
+    <string name="cell_type_fast">Fast</string>
+    <string name="cell_type_dead">Dead</string>
+    <string name="cd_play">Play</string>
+    <string name="cd_pause">Pause</string>
+    <string name="cd_reset">Reset</string>
+    <string name="cd_decrease">Decrease</string>
+    <string name="cd_increase">Increase</string>
+    <string name="coord_x_label">X</string>
+    <string name="coord_y_label">Y</string>
 </resources>
