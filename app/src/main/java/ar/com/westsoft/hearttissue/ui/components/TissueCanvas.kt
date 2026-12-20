@@ -4,13 +4,15 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -28,74 +30,53 @@ fun TissueCanvas(
     modifier: Modifier = Modifier
 ) {
     val currentOnTouchCell by rememberUpdatedState(onTouchCell)
-    val colCount = tissueModel.colCount
-    val rowCount = tissueModel.rowCount
+    val cols = tissueModel.colCount
+    val rows = tissueModel.rowCount
 
     Box(
-        modifier = modifier.background(MaterialTheme.colorScheme.surface)
+        modifier = modifier.background(MaterialTheme.colorScheme.surface),
+        contentAlignment = Alignment.Center
     ) {
+        if (cols <= 0 || rows <= 0) return@Box
+
         Canvas(
             modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(colCount, rowCount) {
-                    if (colCount <= 0 || rowCount <= 0) return@pointerInput
-
-                    fun dispatchTouch(position: Offset) {
-                        val cellSize = minOf(
-                            size.width.toFloat() / colCount,
-                            size.height.toFloat() / rowCount
-                        )
+                .aspectRatio(cols.toFloat() / rows)
+                .pointerInput(cols, rows) {
+                    fun notifyTouch(position: Offset) {
+                        val cellSize = size.width.toFloat() / cols
                         if (cellSize <= 0f) return
-                        val gridWidth = cellSize * colCount
-                        val gridHeight = cellSize * rowCount
-                        val offsetX = (size.width - gridWidth) / 2f
-                        val offsetY = (size.height - gridHeight) / 2f
-
-                        val col = ((position.x - offsetX) / cellSize).toInt()
-                        val row = ((position.y - offsetY) / cellSize).toInt()
-                        if (col in 0 until colCount && row in 0 until rowCount) {
+                        val col = (position.x / cellSize).toInt()
+                        val row = (position.y / cellSize).toInt()
+                        if (col in 0 until cols && row in 0 until rows) {
                             currentOnTouchCell(col, row)
                         }
                     }
 
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
-                        dispatchTouch(down.position)
+                        notifyTouch(down.position)
                         down.consume()
-
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) break
-                            dispatchTouch(change.position)
+                        drag(down.id) { change ->
+                            notifyTouch(change.position)
                             change.consume()
                         }
                     }
                 }
         ) {
-            if (colCount <= 0 || rowCount <= 0) return@Canvas
-            val cellSize = minOf(size.width / colCount, size.height / rowCount)
-            val gridWidth = cellSize * colCount
-            val gridHeight = cellSize * rowCount
-            val startX = (size.width - gridWidth) / 2f
-            val startY = (size.height - gridHeight) / 2f
+            val cellSize = size.width / cols
             val inset = 1.dp.toPx().coerceAtMost(cellSize / 4f)
-            val drawCellSize = (cellSize - inset * 2f).coerceAtLeast(1f)
-            val colors = tissueModel.colors
+            val drawSize = (cellSize - inset * 2f).coerceAtLeast(1f)
+            val cellRect = Size(drawSize, drawSize)
 
-            for (row in 0 until rowCount) {
-                for (col in 0 until colCount) {
-                    val idx = row * colCount + col
-                    if (idx >= colors.size) break
-                    drawRect(
-                        color = Color(colors[idx]),
-                        topLeft = Offset(
-                            x = startX + col * cellSize + inset,
-                            y = startY + row * cellSize + inset
-                        ),
-                        size = Size(drawCellSize, drawCellSize)
-                    )
-                }
+            tissueModel.colors.forEachIndexed { index, argb ->
+                val col = index % cols
+                val row = index / cols
+                drawRect(
+                    color = Color(argb),
+                    topLeft = Offset(col * cellSize + inset, row * cellSize + inset),
+                    size = cellRect
+                )
             }
         }
     }
