@@ -1,6 +1,7 @@
 package ar.com.westsoft.hearttissue.di
 
 import ar.com.westsoft.hearttissue.dominio.Tissue
+import ar.com.westsoft.hearttissue.model.TissueModel
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -11,13 +12,10 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object TissueModule {
 
-    private const val DEFAULT_COLS = 20
-    private const val DEFAULT_ROWS = 20
-
     @Provides
     @Singleton
     fun provideTissue(): Tissue = Tissue(
-        colCount = DEFAULT_COLS,
-        rowCount = DEFAULT_ROWS
+        colCount = TissueModel.DEFAULT_COLS,
+        rowCount = TissueModel.DEFAULT_ROWS
     )
 }

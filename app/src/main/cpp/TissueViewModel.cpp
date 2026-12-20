@@ -95,7 +95,7 @@ Java_ar_com_westsoft_hearttissue_dominio_Tissue_00024Companion_nativeInit(JNIEnv
                     {10, -71.0}, {10, -74.0}, {10, -75.0}, {10, -75.0},
                     {10, -75.0}, {10, -75.0}, {10, -75.0}, {400, -75.0},
                     {0, 0.0} };
-    Pair deadPairs[] = {{0, 0.0}};
+    Pair deadPairs[] = {{0, -71.5}, {0, 0.0}};
 
     Pair *pairs[4] = { myoPairs, autoPairs, fastPairs, deadPairs };
 
@@ -113,11 +113,11 @@ Java_ar_com_westsoft_hearttissue_dominio_Tissue_00024Companion_nativeInit(JNIEnv
     }
 
     pChannels[MYOCELL] = Channel_create(-55, 0, pairs[MYOCELL],
-                                        Cell_loadColorList(3, 0xFF032B43, 0xFFF9C80E, 0xFFEA3546));
+                                        Cell_loadColorList(3, 0xFF0D47A1, 0xFFF9C80E, 0xFFEA3546));
     pChannels[AUTOCELL] = Channel_create(-45, 0, pairs[AUTOCELL],
-                                         Cell_loadColorList(3, 0xFFFEB38B, 0xFFF9C80E, 0xFFEA3546));
+                                         Cell_loadColorList(3, 0xFF90CAF9, 0xFFF9C80E, 0xFFEA3546));
     pChannels[FASTCELL] = Channel_create(-55, 0, pairs[FASTCELL],
-                                         Cell_loadColorList(3, 0xFF032B43, 0xFFF9C80E, 0xFFEA3546));
+                                         Cell_loadColorList(3, 0xFF2196F3, 0xFFF9C80E, 0xFFEA3546));
     pChannels[DEADCELL] = Channel_create(-55, 0, pairs[DEADCELL],
                                          Cell_loadColorList(3, 0xFF000000, 0xFF000000, 0xFF000000));
 

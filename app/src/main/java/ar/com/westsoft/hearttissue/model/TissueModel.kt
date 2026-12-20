@@ -22,4 +22,9 @@ data class TissueModel (
         result = 31 * result + colors.contentHashCode()
         return result
     }
+
+    companion object {
+        const val DEFAULT_COLS = 20
+        const val DEFAULT_ROWS = 20
+    }
 }

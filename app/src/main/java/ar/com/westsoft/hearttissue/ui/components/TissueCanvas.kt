@@ -85,8 +85,8 @@ fun TissueCanvas(
 @Preview(showBackground = true)
 @Composable
 private fun TissueCanvasPreview() {
-    val cols = 20
-    val rows = 20
+    val cols = TissueModel.DEFAULT_COLS
+    val rows = TissueModel.DEFAULT_ROWS
     val mockColors = IntArray(cols * rows) { index ->
         val x = index % cols
         val y = index / cols

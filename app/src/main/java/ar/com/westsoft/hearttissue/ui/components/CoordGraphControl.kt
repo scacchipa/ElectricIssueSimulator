@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import ar.com.westsoft.hearttissue.model.TissueModel
 import ar.com.westsoft.hearttissue.ui.theme.ElectricTissueSimulatorTheme
 import ar.com.westsoft.joyschool.electrictissuesimulator.R
 
@@ -119,8 +120,8 @@ private fun CoordGraphControlPreview() {
         CoordGraphControl(
             x = 10,
             y = 10,
-            maxX = 19,
-            maxY = 19,
+            maxX = TissueModel.DEFAULT_COLS - 1,
+            maxY = TissueModel.DEFAULT_ROWS - 1,
             onChanged = { _, _ -> }
         )
     }

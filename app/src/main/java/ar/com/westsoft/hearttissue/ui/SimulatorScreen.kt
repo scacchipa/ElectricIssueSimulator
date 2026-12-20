@@ -117,8 +117,8 @@ fun SimulatorScreenContent(
 }
 
 private fun sampleSimulatorUiState(): SimulatorUiState {
-    val cols = 20
-    val rows = 20
+    val cols = TissueModel.DEFAULT_COLS
+    val rows = TissueModel.DEFAULT_ROWS
     val colors = IntArray(cols * rows) { index ->
         val x = index % cols
         val y = index / cols
@@ -126,7 +126,7 @@ private fun sampleSimulatorUiState(): SimulatorUiState {
         when {
             dist < 9 -> 0xFFEA3546.toInt()
             dist < 25 -> 0xFFF9C80E.toInt()
-            else -> 0xFF032B43.toInt()
+            else -> 0xFF0D47A1.toInt()
         }
     }
     val points = List(120) { i ->
