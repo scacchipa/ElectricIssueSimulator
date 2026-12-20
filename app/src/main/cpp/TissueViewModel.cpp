@@ -61,7 +61,7 @@ Java_ar_com_westsoft_hearttissue_dominio_Tissue_setUp(JNIEnv *env, jobject thiz,
 
 extern "C"
 JNIEXPORT void JNICALL
-Java_ar_com_westsoft_hearttissue_MainActivity_00024Companion_nativeInit(JNIEnv *env, jobject thiz) {
+Java_ar_com_westsoft_hearttissue_dominio_Tissue_00024Companion_nativeInit(JNIEnv *env, jobject thiz) {
     std::lock_guard<std::mutex> lock(tissueMutex);
 
     Pair myoPairs[] = {
