@@ -2,76 +2,57 @@ package ar.com.westsoft.hearttissue.viewmodel
 
 import android.graphics.Point
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import ar.com.westsoft.hearttissue.Cell
 import ar.com.westsoft.hearttissue.CellType
-import ar.com.westsoft.hearttissue.di.DefaultDispatcher
-import ar.com.westsoft.hearttissue.dominio.Tissue
+import ar.com.westsoft.hearttissue.gl.TissueGlCommand
 import ar.com.westsoft.hearttissue.model.CoordGraphModel
-import ar.com.westsoft.hearttissue.model.TissueModel
 import ar.com.westsoft.hearttissue.ui.SimulatorUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
-import kotlin.time.Duration.Companion.milliseconds
 
-@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class TissueViewModel @Inject constructor(
-    private val tissue: Tissue,
-    @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher
-) : ViewModel() {
+class TissueViewModel @Inject constructor() : ViewModel() {
 
-    private var time: Float = 0f
+    private val sampleCounter = AtomicInteger(0)
 
-    private val _uiState = MutableStateFlow(
-        SimulatorUiState(tissueModel = createNewModel())
-    )
+    @Volatile
+    private var gpuSnapshot: ByteArray? = null
 
-    private val simulationLoop: Flow<Nothing> = _uiState
-        .map { it.isPlaying }
-        .distinctUntilChanged()
-        .flatMapLatest { isPlaying ->
-            if (!isPlaying) {
-                emptyFlow()
-            } else {
-                flow<Nothing> {
-                    while (true) {
-                        delay(30.milliseconds)
-                        calcAll()
-                    }
-                }.flowOn(defaultDispatcher)
-            }
-        }
+    private val _uiState = MutableStateFlow(SimulatorUiState())
+    val uiState: StateFlow<SimulatorUiState> = _uiState.asStateFlow()
 
-    val uiState: StateFlow<SimulatorUiState> = merge(_uiState, simulationLoop)
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000),
-            initialValue = _uiState.value
-        )
+    private val _glCommands = MutableSharedFlow<TissueGlCommand>(extraBufferCapacity = 64)
+    val glCommands: SharedFlow<TissueGlCommand> = _glCommands.asSharedFlow()
+
+    fun getGpuSnapshot(): ByteArray? = gpuSnapshot
+
+    fun saveGpuSnapshot(snapshot: ByteArray) {
+        gpuSnapshot = snapshot
+    }
 
     fun onTouchCell(col: Int, row: Int) {
-        val cellType = _uiState.value.selectedCellType
-        tissue.setCell(Cell(cellType), col, row)
-        val colors = tissue.getColorArray()
+        _glCommands.tryEmit(
+            TissueGlCommand.SetCell(
+                col = col,
+                row = row,
+                cellType = _uiState.value.selectedCellType
+            )
+        )
+    }
+
+    fun onSampledCharge(charge: Float) {
+        val currentTime = sampleCounter.getAndIncrement().toFloat()
         _uiState.update { state ->
-            state.copy(tissueModel = state.tissueModel.copy(colors = colors))
+            state.copy(
+                coordGraphModel = state.coordGraphModel.add(Pair(currentTime, charge))
+            )
         }
     }
 
@@ -88,40 +69,11 @@ class TissueViewModel @Inject constructor(
     }
 
     fun reset() {
-        for (row in 0 until tissue.rowCount) {
-            for (col in 0 until tissue.colCount) {
-                tissue.setCell(Cell(CellType.MYOCELL), col, row)
-            }
-        }
-        time = 0f
-        val newModel = createNewModel()
+        gpuSnapshot = null
+        sampleCounter.set(0)
         _uiState.update { state ->
-            state.copy(
-                tissueModel = newModel,
-                coordGraphModel = CoordGraphModel()
-            )
+            state.copy(coordGraphModel = CoordGraphModel())
         }
+        _glCommands.tryEmit(TissueGlCommand.Reset)
     }
-
-    private fun calcAll() {
-        tissue.calcAll()
-
-        val pos = _uiState.value.selectedCoord
-        val cell = tissue.getCell(pos.x, pos.y)
-        val currentTime = time++
-        val colors = tissue.getColorArray()
-
-        _uiState.update { state ->
-            state.copy(
-                tissueModel = state.tissueModel.copy(colors = colors),
-                coordGraphModel = state.coordGraphModel.add(Pair(currentTime, cell.charge.toFloat()))
-            )
-        }
-    }
-
-    private fun createNewModel() = TissueModel(
-        colCount = tissue.colCount,
-        rowCount = tissue.rowCount,
-        colors = tissue.getColorArray()
-    )
 }
