@@ -12,12 +12,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import ar.com.westsoft.hearttissue.CellType
 import ar.com.westsoft.hearttissue.model.CoordGraphModel
@@ -35,38 +35,18 @@ fun SimulatorScreen(
     viewModel: TissueViewModel,
     modifier: Modifier = Modifier
 ) {
-    val tissueModel by viewModel.tissueModel.observeAsState(
-        initial = viewModel.createNewModel()
-    )
-    val coordGraphModel by viewModel.coordGraphModel.observeAsState(
-        initial = CoordGraphModel()
-    )
-    val selectedCoord by viewModel.selCoordModel.observeAsState(
-        initial = Point(10, 10)
-    )
-    val selectedCellType by viewModel.selectedCellType.observeAsState(
-        initial = CellType.AUTOCELL
-    )
-    val isPlaying by viewModel.isPlaying.observeAsState(
-        initial = true
-    )
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(lifecycleOwner, isPlaying) {
-        if (!isPlaying) return@LaunchedEffect
+    LaunchedEffect(lifecycleOwner, uiState.isPlaying) {
+        if (!uiState.isPlaying) return@LaunchedEffect
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             viewModel.runSimulation()
         }
     }
 
     SimulatorScreenContent(
-        uiState = SimulatorUiState(
-            tissueModel = tissueModel,
-            coordGraphModel = coordGraphModel,
-            selectedCoord = selectedCoord,
-            selectedCellType = selectedCellType,
-            isPlaying = isPlaying
-        ),
+        uiState = uiState,
         onTouchCell = viewModel::onTouchCell,
         onCoordChanged = viewModel::selectCoord,
         onSelectCellType = viewModel::selectCellType,

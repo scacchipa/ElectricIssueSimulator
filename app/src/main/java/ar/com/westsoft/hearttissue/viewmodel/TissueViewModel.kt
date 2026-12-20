@@ -1,7 +1,6 @@
 package ar.com.westsoft.hearttissue.viewmodel
 
 import android.graphics.Point
-import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import ar.com.westsoft.hearttissue.Cell
 import ar.com.westsoft.hearttissue.CellType
@@ -9,9 +8,14 @@ import ar.com.westsoft.hearttissue.di.DefaultDispatcher
 import ar.com.westsoft.hearttissue.dominio.Tissue
 import ar.com.westsoft.hearttissue.model.CoordGraphModel
 import ar.com.westsoft.hearttissue.model.TissueModel
+import ar.com.westsoft.hearttissue.ui.SimulatorUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -19,51 +23,52 @@ import kotlin.time.Duration.Companion.milliseconds
 
 @HiltViewModel
 class TissueViewModel @Inject constructor(
-    val tissue: Tissue,
+    private val tissue: Tissue,
     @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher
 ) : ViewModel() {
-    var time: Float = 0f
-    val tissueModel = MutableLiveData(
-        TissueModel(tissue.colCount, tissue.rowCount, tissue.getColorArray())
+
+    private var time: Float = 0f
+
+    private val _uiState = MutableStateFlow(
+        SimulatorUiState(tissueModel = createNewModel())
     )
-    val coordGraphModel = MutableLiveData(CoordGraphModel())
-    val selCoordModel = MutableLiveData(Point(10, 10))
-    val selectedCellType = MutableLiveData(CellType.AUTOCELL)
-    val isPlaying = MutableLiveData(true)
-
-    fun setCell(cell: Cell, x: Int, y: Int) {
-        tissue.setCell(cell, x, y)
-    }
-
-    fun getCell(x: Int, y: Int): Cell = tissue.getCell(x, y)
+    val uiState: StateFlow<SimulatorUiState> = _uiState.asStateFlow()
 
     fun onTouchCell(col: Int, row: Int) {
-        val cellType = selectedCellType.value ?: CellType.AUTOCELL
-        setCell(Cell(cellType), col, row)
-        tissueModel.value = createNewModel()
+        val cellType = _uiState.value.selectedCellType
+        tissue.setCell(Cell(cellType), col, row)
+        val colors = tissue.getColorArray()
+        _uiState.update { state ->
+            state.copy(tissueModel = state.tissueModel.copy(colors = colors))
+        }
     }
 
     fun selectCoord(col: Int, row: Int) {
-        selCoordModel.postValue(Point(col, row))
+        _uiState.update { it.copy(selectedCoord = Point(col, row)) }
     }
 
     fun selectCellType(cellType: CellType) {
-        selectedCellType.value = cellType
+        _uiState.update { it.copy(selectedCellType = cellType) }
     }
 
     fun togglePlayPause() {
-        isPlaying.value = !(isPlaying.value ?: true)
+        _uiState.update { it.copy(isPlaying = !it.isPlaying) }
     }
 
     fun reset() {
         for (row in 0 until tissue.rowCount) {
             for (col in 0 until tissue.colCount) {
-                setCell(Cell(CellType.MYOCELL), col, row)
+                tissue.setCell(Cell(CellType.MYOCELL), col, row)
             }
         }
         time = 0f
-        tissueModel.value = createNewModel()
-        coordGraphModel.value = CoordGraphModel()
+        val newModel = createNewModel()
+        _uiState.update { state ->
+            state.copy(
+                tissueModel = newModel,
+                coordGraphModel = CoordGraphModel()
+            )
+        }
     }
 
     suspend fun runSimulation() = withContext(defaultDispatcher) {
@@ -73,24 +78,26 @@ class TissueViewModel @Inject constructor(
         }
     }
 
-    fun calcAll() {
+    private fun calcAll() {
         tissue.calcAll()
 
-        val pos = selCoordModel.value ?: Point(10, 10)
+        val pos = _uiState.value.selectedCoord
         val cell = tissue.getCell(pos.x, pos.y)
-        val newCoord = coordGraphModel.value?.add(Pair(time, cell.charge.toFloat()))
-            ?: CoordGraphModel()
-        time++
+        val currentTime = time++
+        val colors = tissue.getColorArray()
 
         println("Cell ${pos.x}, ${pos.y}. VM:${cell.vm}")
-        tissueModel.postValue(tissueModel.value?.copy(colors = tissue.getColorArray()))
-        coordGraphModel.postValue(newCoord)
+        _uiState.update { state ->
+            state.copy(
+                tissueModel = state.tissueModel.copy(colors = colors),
+                coordGraphModel = state.coordGraphModel.add(Pair(currentTime, cell.charge.toFloat()))
+            )
+        }
     }
 
-    fun createNewModel() = TissueModel(tissue.colCount, tissue.rowCount, tissue.getColorArray())
-
-    fun getColors(): IntArray = tissueModel.value?.colors
-        ?: IntArray(tissue.colCount * tissue.rowCount) {
-            (Math.random() * 0xFFFFFF).toInt() + 0xFF000000.toInt()
-        }
+    private fun createNewModel() = TissueModel(
+        colCount = tissue.colCount,
+        rowCount = tissue.rowCount,
+        colors = tissue.getColorArray()
+    )
 }
