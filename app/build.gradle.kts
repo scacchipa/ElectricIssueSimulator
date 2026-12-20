@@ -11,7 +11,6 @@ plugins {
 android {
     namespace = "ar.com.westsoft.joyschool.electrictissuesimulator"
     compileSdk = 36
-    ndkVersion = "27.0.12077973"
 
     defaultConfig {
         applicationId = "ar.com.westsoft.joyschool.electricissuesimulator"
@@ -36,13 +35,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    externalNativeBuild {
-        cmake {
-            path = file("CMakeLists.txt")
-            version = "3.18.1"
-        }
     }
 
     buildFeatures {
