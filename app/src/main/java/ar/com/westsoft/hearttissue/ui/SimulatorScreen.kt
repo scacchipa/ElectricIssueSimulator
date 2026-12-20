@@ -10,12 +10,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import ar.com.westsoft.hearttissue.Cell
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import ar.com.westsoft.hearttissue.CellType
 import ar.com.westsoft.hearttissue.model.CoordGraphModel
 import ar.com.westsoft.hearttissue.model.TissueModel
@@ -30,11 +33,6 @@ import kotlin.math.sin
 @Composable
 fun SimulatorScreen(
     viewModel: TissueViewModel,
-    selectedCellType: CellType,
-    isPlaying: Boolean,
-    onSelectCellType: (CellType) -> Unit,
-    onPlayPauseClick: () -> Unit,
-    onResetClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val tissueModel by viewModel.tissueModel.observeAsState(
@@ -46,6 +44,20 @@ fun SimulatorScreen(
     val selectedCoord by viewModel.selCoordModel.observeAsState(
         initial = Point(10, 10)
     )
+    val selectedCellType by viewModel.selectedCellType.observeAsState(
+        initial = CellType.AUTOCELL
+    )
+    val isPlaying by viewModel.isPlaying.observeAsState(
+        initial = true
+    )
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner, isPlaying) {
+        if (!isPlaying) return@LaunchedEffect
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.runSimulation()
+        }
+    }
 
     SimulatorScreenContent(
         uiState = SimulatorUiState(
@@ -55,16 +67,11 @@ fun SimulatorScreen(
             selectedCellType = selectedCellType,
             isPlaying = isPlaying
         ),
-        onTouchCell = { col, row ->
-            viewModel.setCell(Cell(selectedCellType), col, row)
-            viewModel.tissueModel.value = viewModel.createNewModel()
-        },
-        onCoordChanged = { col, row ->
-            viewModel.selCoordModel.postValue(Point(col, row))
-        },
-        onSelectCellType = onSelectCellType,
-        onPlayPauseClick = onPlayPauseClick,
-        onResetClick = onResetClick,
+        onTouchCell = viewModel::onTouchCell,
+        onCoordChanged = viewModel::selectCoord,
+        onSelectCellType = viewModel::selectCellType,
+        onPlayPauseClick = viewModel::togglePlayPause,
+        onResetClick = viewModel::reset,
         modifier = modifier
     )
 }
