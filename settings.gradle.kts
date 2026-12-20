@@ -20,4 +20,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "ElectricIssueSimulator"
-include ':app'
+include(":app")

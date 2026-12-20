@@ -3,7 +3,11 @@ package ar.com.westsoft.hearttissue.ui
 import android.content.res.Configuration
 import android.graphics.Point
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -12,6 +16,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -54,63 +59,138 @@ fun SimulatorScreenContent(
     onResetClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val maxX = (uiState.tissueModel.colCount - 1).coerceAtLeast(0)
+    val maxY = (uiState.tissueModel.rowCount - 1).coerceAtLeast(0)
+
     Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .consumeWindowInsets(innerPadding)
+                .padding(16.dp)
         ) {
-            Surface(
-                tonalElevation = 1.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1.4f)
-            ) {
-                TissueCanvas(
-                    tissueModel = uiState.tissueModel,
-                    onTouchCell = onTouchCell,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
+            val useTwoPaneLayout = (maxWidth >= 600.dp) || (maxWidth > maxHeight)
 
-            Surface(
-                tonalElevation = 1.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-            ) {
-                CoordinateGraph(
-                    coordGraphModel = uiState.coordGraphModel,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
+            if (useTwoPaneLayout) {
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Surface(
+                        tonalElevation = 1.dp,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    ) {
+                        TissueCanvas(
+                            tissueModel = uiState.tissueModel,
+                            onTouchCell = onTouchCell,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
 
-            Surface(
-                tonalElevation = 1.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                CoordGraphControl(
-                    x = uiState.selectedCoord.x,
-                    y = uiState.selectedCoord.y,
-                    maxX = (uiState.tissueModel.colCount - 1).coerceAtLeast(0),
-                    maxY = (uiState.tissueModel.rowCount - 1).coerceAtLeast(0),
-                    onChanged = onCoordChanged
-                )
-            }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            tonalElevation = 1.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                        ) {
+                            CoordinateGraph(
+                                coordGraphModel = uiState.coordGraphModel,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
 
-            Surface(
-                tonalElevation = 1.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                ButtonPanel(
-                    selectedCellType = uiState.selectedCellType,
-                    isPlaying = uiState.isPlaying,
-                    onPlayPauseClick = onPlayPauseClick,
-                    onResetClick = onResetClick,
-                    onSelectCellType = onSelectCellType
-                )
+                        Surface(
+                            tonalElevation = 1.dp,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            CoordGraphControl(
+                                x = uiState.selectedCoord.x,
+                                y = uiState.selectedCoord.y,
+                                maxX = maxX,
+                                maxY = maxY,
+                                onChanged = onCoordChanged
+                            )
+                        }
+
+                        Surface(
+                            tonalElevation = 1.dp,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            ButtonPanel(
+                                selectedCellType = uiState.selectedCellType,
+                                isPlaying = uiState.isPlaying,
+                                onPlayPauseClick = onPlayPauseClick,
+                                onResetClick = onResetClick,
+                                onSelectCellType = onSelectCellType
+                            )
+                        }
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Surface(
+                        tonalElevation = 1.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1.4f)
+                    ) {
+                        TissueCanvas(
+                            tissueModel = uiState.tissueModel,
+                            onTouchCell = onTouchCell,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+
+                    Surface(
+                        tonalElevation = 1.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    ) {
+                        CoordinateGraph(
+                            coordGraphModel = uiState.coordGraphModel,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+
+                    Surface(
+                        tonalElevation = 1.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        CoordGraphControl(
+                            x = uiState.selectedCoord.x,
+                            y = uiState.selectedCoord.y,
+                            maxX = maxX,
+                            maxY = maxY,
+                            onChanged = onCoordChanged
+                        )
+                    }
+
+                    Surface(
+                        tonalElevation = 1.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        ButtonPanel(
+                            selectedCellType = uiState.selectedCellType,
+                            isPlaying = uiState.isPlaying,
+                            onPlayPauseClick = onPlayPauseClick,
+                            onResetClick = onResetClick,
+                            onSelectCellType = onSelectCellType
+                        )
+                    }
+                }
             }
         }
     }
@@ -164,6 +244,44 @@ private fun SimulatorScreenLightPreview() {
 @Composable
 private fun SimulatorScreenDarkPreview() {
     ElectricTissueSimulatorTheme(darkTheme = true) {
+        SimulatorScreenContent(
+            uiState = sampleSimulatorUiState(),
+            onTouchCell = { _, _ -> },
+            onCoordChanged = { _, _ -> },
+            onSelectCellType = {},
+            onPlayPauseClick = {},
+            onResetClick = {}
+        )
+    }
+}
+
+@Preview(
+    name = "Simulator Landscape",
+    device = "spec:width=891dp,height=411dp,dpi=420",
+    showBackground = true
+)
+@Composable
+private fun SimulatorScreenLandscapePreview() {
+    ElectricTissueSimulatorTheme(darkTheme = false) {
+        SimulatorScreenContent(
+            uiState = sampleSimulatorUiState(),
+            onTouchCell = { _, _ -> },
+            onCoordChanged = { _, _ -> },
+            onSelectCellType = {},
+            onPlayPauseClick = {},
+            onResetClick = {}
+        )
+    }
+}
+
+@Preview(
+    name = "Simulator Tablet",
+    device = Devices.TABLET,
+    showBackground = true
+)
+@Composable
+private fun SimulatorScreenTabletPreview() {
+    ElectricTissueSimulatorTheme(darkTheme = false) {
         SimulatorScreenContent(
             uiState = sampleSimulatorUiState(),
             onTouchCell = { _, _ -> },

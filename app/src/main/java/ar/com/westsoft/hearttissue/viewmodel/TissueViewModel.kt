@@ -111,7 +111,6 @@ class TissueViewModel @Inject constructor(
         val currentTime = time++
         val colors = tissue.getColorArray()
 
-        println("Cell ${pos.x}, ${pos.y}. VM:${cell.vm}")
         _uiState.update { state ->
             state.copy(
                 tissueModel = state.tissueModel.copy(colors = colors),
