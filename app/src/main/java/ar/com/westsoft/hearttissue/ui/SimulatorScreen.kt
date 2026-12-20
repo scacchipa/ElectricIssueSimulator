@@ -21,14 +21,17 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ar.com.westsoft.hearttissue.CellType
+import ar.com.westsoft.hearttissue.gl.TissueGlCommand
 import ar.com.westsoft.hearttissue.model.CoordGraphModel
 import ar.com.westsoft.hearttissue.model.TissueModel
 import ar.com.westsoft.hearttissue.ui.components.ButtonPanel
 import ar.com.westsoft.hearttissue.ui.components.CoordGraphControl
 import ar.com.westsoft.hearttissue.ui.components.CoordinateGraph
-import ar.com.westsoft.hearttissue.ui.components.TissueCanvas
+import ar.com.westsoft.hearttissue.ui.components.TissueGlCanvas
 import ar.com.westsoft.hearttissue.ui.theme.ElectricTissueSimulatorTheme
 import ar.com.westsoft.hearttissue.viewmodel.TissueViewModel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlin.math.sin
 
 @Composable
@@ -40,6 +43,10 @@ fun SimulatorScreen(
 
     SimulatorScreenContent(
         uiState = uiState,
+        glCommands = viewModel.glCommands,
+        getInitialSnapshot = viewModel::getGpuSnapshot,
+        onSaveSnapshot = viewModel::saveGpuSnapshot,
+        onSampledCharge = viewModel::onSampledCharge,
         onTouchCell = viewModel::onTouchCell,
         onCoordChanged = viewModel::selectCoord,
         onSelectCellType = viewModel::selectCellType,
@@ -52,6 +59,10 @@ fun SimulatorScreen(
 @Composable
 fun SimulatorScreenContent(
     uiState: SimulatorUiState,
+    glCommands: Flow<TissueGlCommand>,
+    getInitialSnapshot: () -> ByteArray?,
+    onSaveSnapshot: (ByteArray) -> Unit,
+    onSampledCharge: (Float) -> Unit,
     onTouchCell: (col: Int, row: Int) -> Unit,
     onCoordChanged: (col: Int, row: Int) -> Unit,
     onSelectCellType: (CellType) -> Unit,
@@ -59,8 +70,8 @@ fun SimulatorScreenContent(
     onResetClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val maxX = (uiState.tissueModel.colCount - 1).coerceAtLeast(0)
-    val maxY = (uiState.tissueModel.rowCount - 1).coerceAtLeast(0)
+    val maxX = (uiState.colCount - 1).coerceAtLeast(0)
+    val maxY = (uiState.rowCount - 1).coerceAtLeast(0)
 
     Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
         BoxWithConstraints(
@@ -83,8 +94,16 @@ fun SimulatorScreenContent(
                             .weight(1f)
                             .fillMaxHeight()
                     ) {
-                        TissueCanvas(
-                            tissueModel = uiState.tissueModel,
+                        TissueGlCanvas(
+                            colCount = uiState.colCount,
+                            rowCount = uiState.rowCount,
+                            selectedCol = uiState.selectedCoord.x,
+                            selectedRow = uiState.selectedCoord.y,
+                            isPlaying = uiState.isPlaying,
+                            commands = glCommands,
+                            getInitialSnapshot = getInitialSnapshot,
+                            onSaveSnapshot = onSaveSnapshot,
+                            onSampledCharge = onSampledCharge,
                             onTouchCell = onTouchCell,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -146,8 +165,16 @@ fun SimulatorScreenContent(
                             .fillMaxWidth()
                             .weight(1.4f)
                     ) {
-                        TissueCanvas(
-                            tissueModel = uiState.tissueModel,
+                        TissueGlCanvas(
+                            colCount = uiState.colCount,
+                            rowCount = uiState.rowCount,
+                            selectedCol = uiState.selectedCoord.x,
+                            selectedRow = uiState.selectedCoord.y,
+                            isPlaying = uiState.isPlaying,
+                            commands = glCommands,
+                            getInitialSnapshot = getInitialSnapshot,
+                            onSaveSnapshot = onSaveSnapshot,
+                            onSampledCharge = onSampledCharge,
                             onTouchCell = onTouchCell,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -197,23 +224,12 @@ fun SimulatorScreenContent(
 }
 
 private fun sampleSimulatorUiState(): SimulatorUiState {
-    val cols = TissueModel.DEFAULT_COLS
-    val rows = TissueModel.DEFAULT_ROWS
-    val colors = IntArray(cols * rows) { index ->
-        val x = index % cols
-        val y = index / cols
-        val dist = (x - 10) * (x - 10) + (y - 10) * (y - 10)
-        when {
-            dist < 9 -> 0xFFEA3546.toInt()
-            dist < 25 -> 0xFFF9C80E.toInt()
-            else -> 0xFF0D47A1.toInt()
-        }
-    }
     val points = List(120) { i ->
         Pair(i.toFloat(), -35f + 50f * sin(i * 0.15f))
     }
     return SimulatorUiState(
-        tissueModel = TissueModel(cols, rows, colors),
+        colCount = TissueModel.DEFAULT_COLS,
+        rowCount = TissueModel.DEFAULT_ROWS,
         coordGraphModel = CoordGraphModel(points),
         selectedCoord = Point(10, 10),
         selectedCellType = CellType.AUTOCELL,
@@ -227,6 +243,10 @@ private fun SimulatorScreenLightPreview() {
     ElectricTissueSimulatorTheme(darkTheme = false) {
         SimulatorScreenContent(
             uiState = sampleSimulatorUiState(),
+            glCommands = emptyFlow(),
+            getInitialSnapshot = { null },
+            onSaveSnapshot = {},
+            onSampledCharge = {},
             onTouchCell = { _, _ -> },
             onCoordChanged = { _, _ -> },
             onSelectCellType = {},
@@ -246,6 +266,10 @@ private fun SimulatorScreenDarkPreview() {
     ElectricTissueSimulatorTheme(darkTheme = true) {
         SimulatorScreenContent(
             uiState = sampleSimulatorUiState(),
+            glCommands = emptyFlow(),
+            getInitialSnapshot = { null },
+            onSaveSnapshot = {},
+            onSampledCharge = {},
             onTouchCell = { _, _ -> },
             onCoordChanged = { _, _ -> },
             onSelectCellType = {},
@@ -265,6 +289,10 @@ private fun SimulatorScreenLandscapePreview() {
     ElectricTissueSimulatorTheme(darkTheme = false) {
         SimulatorScreenContent(
             uiState = sampleSimulatorUiState(),
+            glCommands = emptyFlow(),
+            getInitialSnapshot = { null },
+            onSaveSnapshot = {},
+            onSampledCharge = {},
             onTouchCell = { _, _ -> },
             onCoordChanged = { _, _ -> },
             onSelectCellType = {},
@@ -284,6 +312,10 @@ private fun SimulatorScreenTabletPreview() {
     ElectricTissueSimulatorTheme(darkTheme = false) {
         SimulatorScreenContent(
             uiState = sampleSimulatorUiState(),
+            glCommands = emptyFlow(),
+            getInitialSnapshot = { null },
+            onSaveSnapshot = {},
+            onSampledCharge = {},
             onTouchCell = { _, _ -> },
             onCoordChanged = { _, _ -> },
             onSelectCellType = {},

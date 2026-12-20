@@ -1,0 +1,108 @@
+#version 310 es
+precision highp float;
+precision highp int;
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+struct Cell {
+    int cellType;
+    int channelState;
+    int step;
+    int _pad0;
+    float vm;
+    float charge;
+    float _pad1;
+    float _pad2;
+};
+
+struct ChannelParams {
+    int alphaOffset;
+    int alphaSize;
+    float inactThreshold;
+    float actThreshold;
+    float selfWeight;
+    float neighborWeight;
+    int isDead;
+    int _pad;
+    vec4 restingColor;
+    vec4 openColor;
+    vec4 inactiveColor;
+};
+
+layout(std430, binding = 0) buffer CellsBuffer {
+    Cell cells[];
+};
+
+layout(std430, binding = 2) readonly buffer ChannelParamsBuffer {
+    ChannelParams channels[];
+};
+
+layout(rgba8, binding = 0) writeonly uniform highp image2D uColorImage;
+
+uniform int uCols;
+uniform int uRows;
+uniform int uDepth;
+
+float neighborVm(ivec3 gid, ivec2 offset, int selfIdx, int zBase) {
+    int nx = gid.x + offset.x;
+    int ny = gid.y + offset.y;
+    if (nx < 0 || nx >= uCols || ny < 0 || ny >= uRows) {
+        return cells[selfIdx].vm;
+    }
+    return cells[zBase + ny * uCols + nx].vm;
+}
+
+void main() {
+    ivec3 gid = ivec3(gl_GlobalInvocationID);
+    if (gid.x >= uCols || gid.y >= uRows || gid.z >= uDepth) {
+        return;
+    }
+
+    int zBase = gid.z * uRows * uCols;
+    int idx = zBase + gid.y * uCols + gid.x;
+    int cellType = clamp(cells[idx].cellType, 0, 3);
+    ChannelParams params = channels[cellType];
+
+    float charge = cells[idx].charge;
+    if (params.isDead == 0) {
+        float selfVm = cells[idx].vm;
+        float neighborSum =
+            neighborVm(gid, ivec2( 0, -1), idx, zBase) +
+            neighborVm(gid, ivec2( 0,  1), idx, zBase) +
+            neighborVm(gid, ivec2(-1,  0), idx, zBase) +
+            neighborVm(gid, ivec2( 1,  0), idx, zBase) +
+            neighborVm(gid, ivec2( 1,  1), idx, zBase) +
+            neighborVm(gid, ivec2( 1, -1), idx, zBase) +
+            neighborVm(gid, ivec2(-1, -1), idx, zBase) +
+            neighborVm(gid, ivec2(-1,  1), idx, zBase);
+
+        charge = params.selfWeight * selfVm + neighborSum * params.neighborWeight;
+        cells[idx].charge = charge;
+    }
+
+    int state = cells[idx].channelState;
+    int stepVal = cells[idx].step;
+
+    if (state == 0 && charge > params.inactThreshold) {
+        state = 1;
+        stepVal = 0;
+    } else if (state == 1 && charge > params.actThreshold) {
+        state = 2;
+    } else if (state == 2 && charge < params.inactThreshold) {
+        state = 0;
+    }
+
+    if (stepVal < params.alphaSize - 1) {
+        stepVal += 1;
+    }
+
+    cells[idx].channelState = state;
+    cells[idx].step = stepVal;
+
+    if (gid.z == 0) {
+        vec4 color = (state == 0)
+            ? params.restingColor
+            : ((state == 1) ? params.openColor : params.inactiveColor);
+        imageStore(uColorImage, gid.xy, color);
+    }
+}

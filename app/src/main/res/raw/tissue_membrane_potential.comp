@@ -1,0 +1,59 @@
+#version 310 es
+precision highp float;
+precision highp int;
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+struct Cell {
+    int cellType;
+    int channelState;
+    int step;
+    int _pad0;
+    float vm;
+    float charge;
+    float _pad1;
+    float _pad2;
+};
+
+struct ChannelParams {
+    int alphaOffset;
+    int alphaSize;
+    float inactThreshold;
+    float actThreshold;
+    float selfWeight;
+    float neighborWeight;
+    int isDead;
+    int _pad;
+    vec4 restingColor;
+    vec4 openColor;
+    vec4 inactiveColor;
+};
+
+layout(std430, binding = 0) buffer CellsBuffer {
+    Cell cells[];
+};
+
+layout(std430, binding = 1) readonly buffer AlphaBuffer {
+    float alphaValues[];
+};
+
+layout(std430, binding = 2) readonly buffer ChannelParamsBuffer {
+    ChannelParams channels[];
+};
+
+uniform int uCols;
+uniform int uRows;
+uniform int uDepth;
+
+void main() {
+    ivec3 gid = ivec3(gl_GlobalInvocationID);
+    if (gid.x >= uCols || gid.y >= uRows || gid.z >= uDepth) {
+        return;
+    }
+
+    int idx = (gid.z * uRows + gid.y) * uCols + gid.x;
+    int cellType = clamp(cells[idx].cellType, 0, 3);
+    ChannelParams params = channels[cellType];
+    int stepIdx = clamp(cells[idx].step, 0, max(params.alphaSize - 1, 0));
+    cells[idx].vm = alphaValues[params.alphaOffset + stepIdx];
+}
